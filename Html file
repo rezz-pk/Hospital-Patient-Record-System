@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hospital Patient Queue</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    .hidden { display: none; }
+  </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+
+  <!-- LOGIN PAGE -->
+  <div id="loginPage" class="flex flex-col items-center justify-center min-h-screen p-6">
+    <div class="bg-gray-800 p-8 rounded-lg shadow-2xl w-full max-w-md border border-gray-700">
+      <div class="text-center mb-8">
+        <i class="fas fa-hospital-symbol text-green-400 text-5xl mb-4"></i>
+        <h1 class="text-2xl font-bold italic">Medical Portal Login</h1>
+        <p class="text-gray-400 text-sm">Please enter your credentials to manage the queue</p>
+      </div>
+      
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium mb-1">Admin ID</label>
+          <input type="text" id="loginId" placeholder="e.g. admin101" class="w-full p-3 rounded bg-gray-700 border border-gray-600 focus:border-green-500 outline-none">
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Password</label>
+          <input type="password" id="loginPass" placeholder="••••••••" class="w-full p-3 rounded bg-gray-700 border border-gray-600 focus:border-green-500 outline-none">
+        </div>
+        <button onclick="checkLogin()" class="w-full bg-green-500 hover:bg-green-600 py-3 rounded font-bold transition duration-200">
+          Access Dashboard <i class="fas fa-arrow-right ml-2"></i>
+        </button>
+        <p id="errorMsg" class="text-red-400 text-sm text-center hidden pt-2">Invalid ID or Password. Try again.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD PAGE (Hidden by default) -->
+  <div id="dashboardPage" class="hidden p-6">
+    <div class="max-w-5xl mx-auto">
+      <header class="flex justify-between items-center mb-8 border-b border-gray-700 pb-4">
+        <h1 class="text-3xl font-bold flex items-center gap-3">
+          <i class="fas fa-hospital text-green-400"></i> Hospital Patient Queue
+        </h1>
+        <button onclick="logout()" class="bg-gray-700 hover:bg-red-600 px-4 py-2 rounded text-sm transition">
+          <i class="fas fa-sign-out-alt"></i> Logout
+        </button>
+      </header>
+
+      <div class="grid md:grid-cols-2 gap-8">
+        <!-- Patient Form -->
+        <div class="bg-gray-800 rounded-lg shadow-lg p-6 h-fit">
+          <h2 class="text-xl font-semibold mb-4 flex items-center gap-2">
+            <i class="fas fa-user-plus text-green-400"></i> Add Patient
+          </h2>
+          <form id="insertForm" class="space-y-4">
+            <div class="grid grid-cols-2 gap-4">
+              <input type="number" id="inp-id" placeholder="Patient ID" class="p-2 rounded text-black" required>
+              <input type="number" id="inp-age" placeholder="Age" class="p-2 rounded text-black" required>
+            </div>
+            <input type="text" id="inp-name" placeholder="Full Name" class="p-2 rounded text-black w-full" required>
+            <div class="grid grid-cols-2 gap-4">
+              <input type="text" id="inp-gender" placeholder="Gender" class="p-2 rounded text-black" required>
+              <input type="number" id="inp-priority" placeholder="Priority (1-5)" class="p-2 rounded text-black" required min="1" max="5">
+            </div>
+            <input type="text" id="inp-condition" placeholder="Condition" class="p-2 rounded text-black w-full" required>
+            <button type="submit" class="bg-green-500 hover:bg-green-600 px-4 py-2 rounded w-full font-semibold">
+              <i class="fas fa-plus"></i> Add to Queue
+            </button>
+          </form>
+        </div>
+
+        <!-- Patient Queue -->
+        <div class="bg-gray-800 rounded-lg shadow-lg p-6">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-semibold flex items-center gap-2">
+              <i class="fas fa-list text-yellow-400"></i> Patient Queue
+            </h2>
+            <button onclick="clearAll()" class="bg-red-500 hover:bg-red-600 px-3 py-1 rounded text-sm">
+              <i class="fas fa-broom"></i> Clear All
+            </button>
+          </div>
+          <div id="patientTableBody" class="space-y-3"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- AUTHENTICATION LOGIC ---
+    function checkLogin() {
+      const idInput = document.getElementById('loginId').value;
+      const passInput = document.getElementById('loginPass').value;
+      const error = document.getElementById('errorMsg');
+
+      // Valid Credentials
+      if (idInput === 'admin13' && passInput === 'CSE69_H') {
+        document.getElementById('loginPage').classList.add('hidden');
+        document.getElementById('dashboardPage').classList.remove('hidden');
+        loadFromLocalStorage(); // Load data once logged in
+      } else {
+        error.classList.remove('hidden');
+      }
+    }
+
+    function logout() {
+      location.reload(); // Simple way to reset state and return to login
+    }
+
+    // --- ORIGINAL QUEUE LOGIC ---
+    let head = null;
+
+    function createPatient(id, name, gender, age, condition, pnum) {
+      return { id, name, gender, age, condition, pnum, next: null };
+    }
+
+    function insertPatient(id, name, gender, age, condition, pnum) {
+      let newPatient = createPatient(id, name, gender, age, condition, pnum);
+      if (head === null || head.pnum < pnum) {
+        newPatient.next = head;
+        head = newPatient;
+      } else {
+        let temp = head;
+        while (temp.next !== null && temp.next.pnum >= pnum) {
+          temp = temp.next;
+        }
+        newPatient.next = temp.next;
+        temp.next = newPatient;
+      }
+      saveToLocalStorage();
+      renderTable();
+    }
+
+    function deletePatient(id) {
+      let temp = head, prev = null;
+      if (temp !== null && temp.id == id) {
+        head = temp.next;
+        saveToLocalStorage();
+        renderTable();
+        return;
+      }
+      while (temp !== null && temp.id != id) {
+        prev = temp;
+        temp = temp.next;
+      }
+      if (temp === null) return;
+      prev.next = temp.next;
+      saveToLocalStorage();
+      renderTable();
+    }
+
+    function updatePatient(id, newCondition) {
+      if(!newCondition) return;
+      let temp = head;
+      while (temp !== null) {
+        if (temp.id == id) {
+          temp.condition = newCondition;
+          saveToLocalStorage();
+          renderTable();
+          return;
+        }
+        temp = temp.next;
+      }
+    }
+
+    function saveToLocalStorage() {
+      let patients = [];
+      let temp = head;
+      while (temp !== null) {
+        patients.push({
+          id: temp.id, name: temp.name, gender: temp.gender,
+          age: temp.age, condition: temp.condition, pnum: temp.pnum
+        });
+        temp = temp.next;
+      }
+      localStorage.setItem("patients", JSON.stringify(patients));
+    }
+
+    function loadFromLocalStorage() {
+      let data = localStorage.getItem("patients");
+      if (data) {
+        let patients = JSON.parse(data);
+        head = null;
+        // Reversed insertion logic to maintain original queue order from storage
+        patients.reverse().forEach(p => {
+          insertPatient(p.id, p.name, p.gender, p.age, p.condition, p.pnum);
+        });
+      }
+    }
+
+    function getPriorityBadge(pnum) {
+      switch(pnum) {
+        case 5: return `<span class="bg-red-600 px-2 py-1 rounded text-[10px] uppercase font-bold">Critical</span>`;
+        case 4: return `<span class="bg-orange-500 px-2 py-1 rounded text-[10px] uppercase font-bold">High</span>`;
+        case 3: return `<span class="bg-yellow-400 text-black px-2 py-1 rounded text-[10px] uppercase font-bold">Medium</span>`;
+        case 2: return `<span class="bg-green-500 px-2 py-1 rounded text-[10px] uppercase font-bold">Low</span>`;
+        case 1: return `<span class="bg-gray-500 px-2 py-1 rounded text-[10px] uppercase font-bold">Minor</span>`;
+        default: return `<span class="bg-gray-700 px-2 py-1 rounded text-[10px] uppercase font-bold">Unknown</span>`;
+      }
+    }
+
+    function renderTable() {
+      let body = document.getElementById("patientTableBody");
+      body.innerHTML = "";
+      let temp = head;
+      if (!temp) {
+        body.innerHTML = "<p class='text-gray-400 text-center py-4'>Queue is currently empty</p>";
+        return;
+      }
+      while (temp !== null) {
+        let row = document.createElement("div");
+        row.className = "p-4 bg-gray-700/50 border border-gray-600 rounded-lg flex justify-between items-center";
+        row.innerHTML = `
+          <div>
+            <p class="font-bold text-lg">${temp.name} <span class="text-xs font-normal text-gray-400 ml-2">#${temp.id}</span></p>
+            <p class="text-xs text-gray-300 mb-2">${temp.gender}, ${temp.age} yrs | <span class="text-green-300 italic">${temp.condition}</span></p>
+            ${getPriorityBadge(temp.pnum)}
+          </div>
+          <div class="flex flex-col gap-2">
+            <button onclick="updatePatient(${temp.id}, prompt('Enter new condition:'))" class="text-blue-400 hover:text-blue-300 text-sm font-medium">Edit</button>
+            <button onclick="deletePatient(${temp.id})" class="text-red-400 hover:text-red-300 text-sm font-medium">Remove</button>
+          </div>
+        `;
+        body.appendChild(row);
+        temp = temp.next;
+      }
+    }
+
+    function clearAll() {
+      if(confirm("Are you sure you want to clear the entire queue?")) {
+        head = null;
+        localStorage.removeItem("patients");
+        renderTable();
+      }
+    }
+
+    document.getElementById("insertForm").addEventListener("submit", function(e) {
+      e.preventDefault();
+      let id = parseInt(document.getElementById("inp-id").value);
+      let age = parseInt(document.getElementById("inp-age").value);
+      let name = document.getElementById("inp-name").value;
+      let gender = document.getElementById("inp-gender").value;
+      let pnum = parseInt(document.getElementById("inp-priority").value);
+      let condition = document.getElementById("inp-condition").value;
+      insertPatient(id, name, gender, age, condition, pnum);
+      this.reset();
+    });
+  </script>
+</body>
+</html>
